@@ -83,6 +83,21 @@ def get_robot_description(load_gripper, franka_hand):
     return doc.toxml()
 
 
+def get_resource_paths():
+    return [os.path.dirname(get_package_share_directory('franka_description')),
+            get_package_share_directory('franka_gazebo_bringup')]
+
+
+def get_sim_robot():
+    """Simulation interface used by multi_robot_sim.launch.py (default arguments)."""
+    return {
+        'backend': 'gz',
+        'description': get_robot_description('false', 'franka_hand'),
+        'controllers': CONTROLLERS,
+        'resource_paths': get_resource_paths(),
+    }
+
+
 def launch_setup(context: LaunchContext):
     load_gripper = LaunchConfiguration('load_gripper').perform(context)
     franka_hand = LaunchConfiguration('franka_hand').perform(context)
@@ -98,9 +113,6 @@ def launch_setup(context: LaunchContext):
 
 
 def generate_launch_description():
-    franka_description_parent = os.path.dirname(get_package_share_directory('franka_description'))
-    franka_gazebo_bringup_share = get_package_share_directory('franka_gazebo_bringup')
-
     declared_arguments = [
         DeclareLaunchArgument('load_gripper', default_value='false',
                               description='true/false for mounting the Franka Hand'),
@@ -116,7 +128,7 @@ def generate_launch_description():
     resource_paths = [
         AppendEnvironmentVariable(var, path)
         for var in ('GZ_SIM_RESOURCE_PATH', 'IGN_GAZEBO_RESOURCE_PATH')
-        for path in (franka_description_parent, franka_gazebo_bringup_share)
+        for path in get_resource_paths()
     ]
 
     gazebo = IncludeLaunchDescription(

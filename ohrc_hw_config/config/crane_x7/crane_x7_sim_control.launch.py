@@ -66,6 +66,20 @@ def get_robot_description():
     return doc.toxml()
 
 
+def get_resource_paths():
+    return [os.path.dirname(get_package_share_directory('crane_x7_description'))]
+
+
+def get_sim_robot():
+    """Simulation interface used by multi_robot_sim.launch.py (default arguments)."""
+    return {
+        'backend': 'gz',
+        'description': get_robot_description(),
+        'controllers': CONTROLLERS,
+        'resource_paths': get_resource_paths(),
+    }
+
+
 def launch_setup(context: LaunchContext):
     robot_state_publisher = Node(
         package='robot_state_publisher',
@@ -78,7 +92,6 @@ def launch_setup(context: LaunchContext):
 
 
 def generate_launch_description():
-    crane_x7_description_parent = os.path.dirname(get_package_share_directory('crane_x7_description'))
     crane_x7_gazebo_share = get_package_share_directory('crane_x7_gazebo')
     world_file = os.path.join(crane_x7_gazebo_share, 'worlds', 'table.sdf')
     gui_config = os.path.join(crane_x7_gazebo_share, 'gui', 'gui.config')
@@ -94,8 +107,9 @@ def generate_launch_description():
 
     # Gazebo Fortress (Humble) reads IGN_*, Gazebo Harmonic (Jazzy) reads GZ_*.
     resource_paths = [
-        AppendEnvironmentVariable(var, crane_x7_description_parent)
+        AppendEnvironmentVariable(var, path)
         for var in ('GZ_SIM_RESOURCE_PATH', 'IGN_GAZEBO_RESOURCE_PATH')
+        for path in get_resource_paths()
     ]
 
     gazebo = IncludeLaunchDescription(

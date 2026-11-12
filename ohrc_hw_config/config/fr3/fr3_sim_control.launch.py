@@ -50,7 +50,22 @@ def get_robot_description(load_gripper, franka_hand):
             f'No gz_ros2_control <parameters> element found in {franka_xacro_file}; '
             'the franka_ros2 version is not supported by ohrc_hw_config.')
 
-    return doc.toxml()
+    return doc
+
+
+def get_resource_paths():
+    return [os.path.dirname(get_package_share_directory('franka_description')),
+            get_package_share_directory('franka_gazebo_bringup')]
+
+
+def get_sim_robot():
+    """Simulation interface used by multi_robot_sim.launch.py (default arguments)."""
+    return {
+        'backend': 'gz',
+        'description': get_robot_description('false', 'franka_hand').toxml(),
+        'controllers': CONTROLLERS,
+        'resource_paths': get_resource_paths(),
+    }
 
 
 def launch_setup(context: LaunchContext):
@@ -62,15 +77,28 @@ def launch_setup(context: LaunchContext):
         executable='robot_state_publisher',
         name='robot_state_publisher',
         output='both',
-        parameters=[{'robot_description': get_robot_description(load_gripper, franka_hand)}],
+        parameters=[{'robot_description': get_robot_description(load_gripper, franka_hand).toxml()}],
     )
-    return [robot_state_publisher]
+
+    spawn = Node(
+        package='ros_gz_sim',
+        executable='create',
+        arguments=['-topic', '/robot_description'],
+        output='screen',
+    )
+
+    spawner = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=CONTROLLERS + ['--controller-manager-timeout', '30'],
+        output='screen',
+    )
+
+    return [robot_state_publisher, spawn,
+            RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=[spawner]))]
 
 
 def generate_launch_description():
-    franka_description_parent = os.path.dirname(get_package_share_directory('franka_description'))
-    franka_gazebo_bringup_share = get_package_share_directory('franka_gazebo_bringup')
-
     declared_arguments = [
         DeclareLaunchArgument('load_gripper', default_value='false',
                               description='true/false for mounting the Franka Hand'),
@@ -86,26 +114,12 @@ def generate_launch_description():
     resource_paths = [
         AppendEnvironmentVariable(var, path)
         for var in ('GZ_SIM_RESOURCE_PATH', 'IGN_GAZEBO_RESOURCE_PATH')
-        for path in (franka_description_parent, franka_gazebo_bringup_share)
+        for path in get_resource_paths()
     ]
 
     gazebo = IncludeLaunchDescription(
         PathJoinSubstitution([FindPackageShare('ros_gz_sim'), 'launch', 'gz_sim.launch.py']),
         launch_arguments={'gz_args': LaunchConfiguration('gz_args')}.items(),
-    )
-
-    spawn = Node(
-        package='ros_gz_sim',
-        executable='create',
-        arguments=['-topic', '/robot_description'],
-        output='screen',
-    )
-
-    spawner = Node(
-        package='controller_manager',
-        executable='spawner',
-        arguments=CONTROLLERS + ['--controller-manager-timeout', '30'],
-        output='screen',
     )
 
     rviz = Node(
@@ -123,8 +137,6 @@ def generate_launch_description():
         OpaqueFunction(function=launch_setup),
         gazebo,
         rviz,
-        spawn,
-        RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=[spawner])),
         RegisterEventHandler(OnShutdown(on_shutdown=[
             ExecuteProcess(cmd=['pkill', '-SIGINT', '-f', 'gz sim|ign gazebo'],
                            name='gz_sim_graceful_shutdown'),

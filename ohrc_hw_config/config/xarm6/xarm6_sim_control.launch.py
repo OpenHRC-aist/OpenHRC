@@ -21,6 +21,32 @@ from launch.event_handlers import OnProcessExit, OnProcessStart
 from launch.actions import OpaqueFunction
 
 
+def get_sim_robot():
+    """Simulation interface used by multi_robot_sim.launch.py.
+
+    Unlike launch_setup below (Gazebo Classic), this uses Gazebo Sim (gz_ros2_control) so that
+    the xArm6 can share a world with the other robots.
+    """
+    import xacro
+    controllers_file = os.path.join(get_package_share_directory('ohrc_hw_config'), 'config', 'xarm6', 'xarm6_controllers.yaml')
+    doc = xacro.process_file(
+        os.path.join(get_package_share_directory('xarm_description'), 'urdf', 'xarm_device.urdf.xacro'),
+        mappings={
+            'dof': '6',
+            'robot_type': 'xarm',
+            'velocity_control': 'true',
+            'ros2_control_plugin': 'gz_ros2_control/GazeboSimSystem',
+            'ros2_control_params': controllers_file,
+            'attach_to': 'world',
+        })
+    return {
+        'backend': 'gz',
+        'description': doc.toxml(),
+        'controllers': ['joint_state_broadcaster', 'xarm6_vel_controller'],
+        'resource_paths': [os.path.dirname(get_package_share_directory('xarm_description'))],
+    }
+
+
 def launch_setup(context, *args, **kwargs):
     prefix = LaunchConfiguration('prefix', default='')
     hw_ns = LaunchConfiguration('hw_ns', default='xarm')

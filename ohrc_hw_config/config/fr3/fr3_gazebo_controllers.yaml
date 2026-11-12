@@ -1,6 +1,6 @@
 # ros2_control controllers for the FR3 Gazebo simulation used by OpenHRC.
 # Replaces franka_gazebo_bringup/config/franka_gazebo_controllers.yaml
-# (see launch/fr3_gazebo.launch.py).
+# (see fr3_sim_control.launch.py). The /** wildcards also apply to namespaced robots.
 /**:
   controller_manager:
     ros__parameters:

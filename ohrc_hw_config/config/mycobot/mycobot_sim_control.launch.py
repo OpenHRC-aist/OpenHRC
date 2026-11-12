@@ -17,6 +17,8 @@ from launch_ros.actions import Node
 CONTROLLERS_FILE = os.path.join('config', 'mycobot', 'mycobot_controllers.yaml')
 CONTROLLERS = ['joint_state_broadcaster', 'arm_controller']
 BASE_LINK = 'g_base'
+DEFAULT_JOINT_VELOCITY_LIMIT = 2.0
+DEFAULT_INITIAL_POSITIONS = [0.0, -0.6, -1.0, 0.03, 0.0, 0.0]
 ARM_JOINTS = [
     'joint2_to_joint1',
     'joint3_to_joint2',
@@ -77,6 +79,20 @@ def get_robot_description(model, joint_velocity_limit, initial_positions):
     return doc.toxml()
 
 
+def get_default_model():
+    return os.path.join(get_package_share_directory('mycobot_description'), 'urdf', 'mycobot_280_m5', 'mycobot_280_m5.urdf')
+
+
+def get_sim_robot():
+    """Simulation interface used by multi_robot_sim.launch.py (default arguments)."""
+    return {
+        'backend': 'mock',
+        'description': get_robot_description(get_default_model(), DEFAULT_JOINT_VELOCITY_LIMIT, DEFAULT_INITIAL_POSITIONS),
+        'controllers': CONTROLLERS,
+        'controllers_file': os.path.join(get_package_share_directory('ohrc_hw_config'), CONTROLLERS_FILE),
+    }
+
+
 def launch_setup(context: LaunchContext):
     model = LaunchConfiguration('model').perform(context)
     joint_velocity_limit = float(LaunchConfiguration('joint_velocity_limit').perform(context))
@@ -120,12 +136,11 @@ def launch_setup(context: LaunchContext):
 
 def generate_launch_description():
     declared_arguments = [
-        DeclareLaunchArgument('model', default_value=os.path.join(
-            get_package_share_directory('mycobot_description'), 'urdf', 'mycobot_280_m5', 'mycobot_280_m5.urdf'),
+        DeclareLaunchArgument('model', default_value=get_default_model(),
             description='myCobot 280 URDF/xacro (its joint names must match ARM_JOINTS)'),
-        DeclareLaunchArgument('joint_velocity_limit', default_value='2.0',
+        DeclareLaunchArgument('joint_velocity_limit', default_value=str(DEFAULT_JOINT_VELOCITY_LIMIT),
                               description='Joint velocity limit [rad/s] applied to joints whose URDF limit is 0'),
-        DeclareLaunchArgument('initial_positions', default_value='0.0 -0.6 -1.0 0.03 0.0 0.0',
+        DeclareLaunchArgument('initial_positions', default_value=' '.join(map(str, DEFAULT_INITIAL_POSITIONS)),
                               description='Initial joint positions [rad] of the mock hardware (space separated)'),
         DeclareLaunchArgument('rviz', default_value='false',
                               description='true/false for visualizing the robot in rviz'),

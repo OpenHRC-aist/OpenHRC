@@ -61,7 +61,8 @@ def launch_setup(context, *args, **kwargs):
                 'control_config': LaunchConfiguration('control_config'),
                 'interface_config': interface_config,
                 'use_rviz': LaunchConfiguration('use_rviz'),
-                'rviz_config': LaunchConfiguration('rviz_config')
+                'rviz_config': LaunchConfiguration('rviz_config'),
+                'follower_ns': LaunchConfiguration('follower_ns'),
             }.items()
         ),
 
@@ -78,7 +79,8 @@ def launch_setup(context, *args, **kwargs):
 def generate_launch_description():
     declared_arguments = [
         DeclareLaunchArgument('app', default_value='teleoperation'),
-        DeclareLaunchArgument('robot', default_value='ur5e'),
+        DeclareLaunchArgument('robot', default_value='ur5e',
+                              description='Robot config name, or a list of them for multiple robots, e.g. "[fr3, panda]"'),
         # vel or vel_trj or vel_pos
         DeclareLaunchArgument('controller', default_value='vel'),
         DeclareLaunchArgument('interface', default_value='marker'),
@@ -97,6 +99,8 @@ def generate_launch_description():
             'ohrc_teleoperation'), '/config/', LaunchConfiguration('interface'), '_config.yaml']),
 
         DeclareLaunchArgument('use_rviz', default_value='true'),
+        DeclareLaunchArgument('follower_ns', default_value='',
+                              description='Override follower namespaces of control_config, e.g. "[fr3_left, fr3_right]"'),
         DeclareLaunchArgument('rviz_config', default_value=[FindPackageShare(
             'ohrc_teleoperation'), '/config/teleoperation.rviz']),
     ]
