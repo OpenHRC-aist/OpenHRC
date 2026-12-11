@@ -14,7 +14,7 @@ from launch.event_handlers import OnProcessStart
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-CONTROLLERS_FILE = os.path.join('config', 'mycobot', 'mycobot_controllers.yaml')
+CONTROLLERS_FILE = os.path.join('config', 'mycobot', 'sim', 'mycobot_sim_controllers.yaml')
 CONTROLLERS = ['joint_state_broadcaster', 'arm_controller']
 BASE_LINK = 'g_base'
 DEFAULT_JOINT_VELOCITY_LIMIT = 2.0

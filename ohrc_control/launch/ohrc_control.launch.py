@@ -40,21 +40,41 @@ def default_namespaces(robots):
     return namespaces
 
 
+def find_robot_configs(robot, controller):
+    """(hw_config, control_config) of a robot config name, following the layout of ohrc_hw_config/config:
+
+        <base>/<base>_control_config_<controller>.yaml   shared by the real robot and its simulation
+        <base>/real/<base>_hw_config.yaml                 real robot:  robot:=<base>
+        <base>/sim/<base>_sim_hw_config.yaml              simulation:  robot:=<base>_sim
+
+    The simulation may override the shared control config with <base>/sim/<base>_sim_control_config_<controller>.yaml.
+    """
+    config_dir = os.path.join(get_package_share_directory('ohrc_hw_config'), 'config')
+    base, variant = (robot[:-len('_sim')], 'sim') if robot.endswith('_sim') else (robot, 'real')
+
+    hw_config = os.path.join(config_dir, base, variant, f'{robot}_hw_config.yaml')
+    if not os.path.isfile(hw_config):
+        raise RuntimeError(f'Hardware config of robot "{robot}" not found: {hw_config}')
+    control_configs = [os.path.join(config_dir, base, variant, f'{robot}_control_config_{controller}.yaml'),
+                       os.path.join(config_dir, base, f'{base}_control_config_{controller}.yaml')]
+    control_config = next((c for c in control_configs if os.path.isfile(c)), control_configs[-1])
+    return hw_config, control_config
+
+
 def get_multi_robot_configs(robots, hw_config, control_config, controller):
     """Configs for robot:="[a, b]": every robot's hw_config and the first robot's control_config.
 
-    hw_config/control_config are only used if they are existing files (their defaults, built from the robot
-    list, are not). The shared control_freq is the slowest of the robots' control configs.
+    hw_config/control_config are used if given (non-empty); otherwise each robot's configs are found from its
+    name (see find_robot_configs). The shared control_freq is the slowest of the robots' control configs.
     """
-    config_dir = os.path.join(get_package_share_directory('ohrc_hw_config'), 'config')
     unique_robots = list(dict.fromkeys(robots))
+    robot_configs = [find_robot_configs(r, controller) for r in unique_robots] if not (hw_config and control_config) else []
 
-    hw_configs = [hw_config] if os.path.isfile(hw_config) else [
-        os.path.join(config_dir, r, f'{r}_hw_config.yaml') for r in unique_robots]
+    hw_configs = [hw_config] if hw_config else [hw for hw, _ in robot_configs]
 
     overrides = {}
-    if not os.path.isfile(control_config):
-        control_configs = [os.path.join(config_dir, r, f'{r}_control_config_{controller}.yaml') for r in unique_robots]
+    if not control_config:
+        control_configs = [control for _, control in robot_configs]
         params = [get_parameters(c) for c in control_configs]
         control_config = control_configs[0]
         overrides['control_freq'] = min(float(p['control_freq']) for p in params)
@@ -158,6 +178,17 @@ def launch_setup(context, *args, **kwargs):
         follower_ns = follower_ns or default_follower_ns
         print(f'[ohrc_control] robots {robots}: hw_config {hw_config}, control_config {control_config}, '
               f'overrides {multi_robot_overrides}')
+    else:
+        # Configs not given explicitly are found from the robot name (see find_robot_configs).
+        if not hw_config[0] or not control_config:
+            robot_hw_config, robot_control_config = find_robot_configs(
+                str(robots), LaunchConfiguration('controller').perform(context))
+            hw_config = hw_config if hw_config[0] else [robot_hw_config]
+            control_config = control_config or robot_control_config
+        for config in hw_config + [control_config]:
+            if not os.path.isfile(config):
+                raise RuntimeError(f'Config file {config} not found.')
+        print(f'[ohrc_control] robot {robots}: hw_config {hw_config[0]}, control_config {control_config}')
 
     follower_overrides, namespaces = get_follower_overrides(follower_ns, control_config)
     follower_overrides.update(multi_robot_overrides)
@@ -201,7 +232,8 @@ def generate_launch_description():
         DeclareLaunchArgument('app', default_value=''),
         DeclareLaunchArgument('robot', default_value='ur5e',
                               description='Robot config name, or a list of them for multiple robots, e.g. "[fr3, panda]" '
-                                          '(see ohrc_hw_config/config/multi_robot_sim.launch.py)'),
+                                          '(see ohrc_hw_config/config/multi_robot_sim.launch.py). <robot> is the real '
+                                          'robot (config/<robot>/real), <robot>_sim its simulation (config/<robot>/sim)'),
         # vel or vel_trj or vel_pos
         DeclareLaunchArgument('controller', default_value='vel'),
         DeclareLaunchArgument('interface', default_value='marker'),
@@ -214,14 +246,14 @@ def generate_launch_description():
 
         DeclareLaunchArgument('app_dir', default_value=[
             'ohrc_', LaunchConfiguration('app')]),
-        DeclareLaunchArgument('hw_config', default_value=[FindPackageShare(
-            'ohrc_hw_config'), '/config/', LaunchConfiguration('robot'), '/', LaunchConfiguration('robot'), '_hw_config.yaml']),
+        DeclareLaunchArgument('hw_config', default_value='',
+                              description='Hardware config file (default: found from robot, see find_robot_configs)'),
 
 
         DeclareLaunchArgument('admittance_config', default_value=[
             FindPackageShare('ohrc_control'), '/config/admittance_config.yaml']),
-        DeclareLaunchArgument('control_config', default_value=[FindPackageShare('ohrc_hw_config'), '/config/', LaunchConfiguration(
-            'robot'), '/', LaunchConfiguration('robot'), '_control_config_', LaunchConfiguration('controller'), '.yaml']),
+        DeclareLaunchArgument('control_config', default_value='',
+                              description='Control config file (default: found from robot and controller, see find_robot_configs)'),
         DeclareLaunchArgument('interface_config', default_value=[LaunchConfiguration('app_dir'), '/config/', LaunchConfiguration('interface'), '_config.yaml']
                               ),
 

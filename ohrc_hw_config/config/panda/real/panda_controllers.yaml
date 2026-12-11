@@ -1,0 +1,42 @@
+# ros2_control controllers for the real Panda (FER) used by OpenHRC. Replaces franka_bringup/config/controllers.yaml:
+#   ros2 launch franka_bringup franka.launch.py robot_type:=fer robot_ip:=<ip> joint_state_rate:=1000 \
+#     controllers_yaml:=$(ros2 pkg prefix ohrc_hw_config)/share/ohrc_hw_config/config/panda/real/panda_controllers.yaml
+#   ros2 run controller_manager spawner joint_velocity_controller
+# franka.launch.py spawns joint_state_broadcaster and franka_robot_state_broadcaster itself.
+# Check that your Panda's system version is supported by the installed franka_ros2 / libfranka.
+# The MuJoCo simulation uses panda_sim_controllers.yaml instead.
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 1000  # Hz
+      thread_priority: 98
+
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+
+      franka_robot_state_broadcaster:
+        type: franka_robot_state_broadcaster/FrankaRobotStateBroadcaster
+        state_interfaces:
+          robot_state
+
+      # Forwards the joint velocity commands published by OpenHRC
+      # (std_msgs/Float64MultiArray on /joint_velocity_controller/commands).
+      joint_velocity_controller:
+        type: velocity_controllers/JointGroupVelocityController
+
+/**:
+  franka_robot_state_broadcaster:
+    ros__parameters:
+      convenience_publish_rate: 1000
+
+/**:
+  joint_velocity_controller:
+    ros__parameters:
+      joints:
+        - fer_joint1
+        - fer_joint2
+        - fer_joint3
+        - fer_joint4
+        - fer_joint5
+        - fer_joint6
+        - fer_joint7

@@ -14,7 +14,7 @@ from launch.conditions import IfCondition
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
-CONTROLLERS_FILE = os.path.join('config', 'crane_x7', 'crane_x7_gazebo_controllers.yaml')
+CONTROLLERS_FILE = os.path.join('config', 'crane_x7', 'sim', 'crane_x7_sim_controllers.yaml')
 CONTROLLERS = ['joint_state_broadcaster', 'joint_velocity_controller', 'crane_x7_gripper_controller']
 ARM_JOINTS = [
     'crane_x7_shoulder_fixed_part_pan_joint',

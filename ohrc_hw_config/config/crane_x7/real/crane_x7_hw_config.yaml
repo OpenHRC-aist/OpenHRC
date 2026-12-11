@@ -5,7 +5,7 @@
       chain_end: "crane_x7_gripper_base_link" # target eff frame
 
       publisher: "Velocity" # "Position" or "Velocity" or "Trajectory" or "TrajectoryAction"
-      topic_namespace: "joint_velocity_controller" # velocity_controllers/JointGroupVelocityController in crane_x7_gazebo_controllers.yaml
+      topic_namespace: "joint_velocity_controller" # velocity_controllers/JointGroupVelocityController in sim/crane_x7_sim_controllers.yaml (Gazebo simulation)
 
       initIKAngle: [0.0, 0.3, 0.0, -2.0, 0.0, -1.44, 0.0] # size of this should be equal to DoF
 

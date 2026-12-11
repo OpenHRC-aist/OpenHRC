@@ -4,8 +4,10 @@
       chain_start: "fer_link0" # base frame of commands
       chain_end: "fer_link8" # flange frame (fer_hand_tcp does not exist without the hand)
 
+      # Real robot (franka_bringup franka.launch.py with panda_controllers.yaml, see sim.md / real.md).
+      # The MuJoCo simulation uses panda_sim_hw_config.yaml instead.
       publisher: "Velocity" # "Position" or "Velocity" or "Trajectory" or "TrajectoryAction"
-      topic_namespace: "joint_velocity_controller" # velocity_controllers/JointGroupVelocityController in franka_gazebo_controllers.yaml
+      topic_namespace: "joint_velocity_controller" # velocity_controllers/JointGroupVelocityController in panda_controllers.yaml
 
       initIKAngle: [0.0, -0.785, 0.0, -2.356, 0.0, 1.571, 0.785] # size of this should be equal to DoF
 

@@ -1,0 +1,25 @@
+# ros2_control controllers for the xArm6 MuJoCo simulation used by OpenHRC (see xarm6_sim_control.launch.py).
+# The ohrc_menagerie model has position actuators, so the joints are position-controlled.
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 1000  # Hz, matches the MuJoCo timestep
+
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+
+      # Forwards the joint position commands published by OpenHRC
+      # (std_msgs/Float64MultiArray on /joint_position_controller/commands).
+      joint_position_controller:
+        type: position_controllers/JointGroupPositionController
+
+/**:
+  joint_position_controller:
+    ros__parameters:
+      joints:
+        - joint1
+        - joint2
+        - joint3
+        - joint4
+        - joint5
+        - joint6

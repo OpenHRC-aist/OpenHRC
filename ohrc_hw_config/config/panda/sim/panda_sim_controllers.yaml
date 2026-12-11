@@ -1,0 +1,26 @@
+# ros2_control controllers for the Panda MuJoCo simulation used by OpenHRC (see panda_sim_control.launch.py).
+# The Menagerie model has position actuators, so the joints are position-controlled.
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 1000  # Hz, matches the MuJoCo timestep
+
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+
+      # Forwards the joint position commands published by OpenHRC
+      # (std_msgs/Float64MultiArray on /joint_position_controller/commands).
+      joint_position_controller:
+        type: position_controllers/JointGroupPositionController
+
+/**:
+  joint_position_controller:
+    ros__parameters:
+      joints:
+        - fer_joint1
+        - fer_joint2
+        - fer_joint3
+        - fer_joint4
+        - fer_joint5
+        - fer_joint6
+        - fer_joint7

@@ -80,7 +80,8 @@ def generate_launch_description():
     declared_arguments = [
         DeclareLaunchArgument('app', default_value='teleoperation'),
         DeclareLaunchArgument('robot', default_value='ur5e',
-                              description='Robot config name, or a list of them for multiple robots, e.g. "[fr3, panda]"'),
+                              description='Robot config name (<robot> for the real robot, <robot>_sim for its '
+                                          'simulation), or a list of them for multiple robots, e.g. "[fr3, panda]"'),
         # vel or vel_trj or vel_pos
         DeclareLaunchArgument('controller', default_value='vel'),
         DeclareLaunchArgument('interface', default_value='marker'),
@@ -89,12 +90,12 @@ def generate_launch_description():
         DeclareLaunchArgument('use_ft_filter', default_value='true'),
         DeclareLaunchArgument('user_frame_viewpoint', default_value='back'),
 
-        DeclareLaunchArgument('hw_config', default_value=[FindPackageShare(
-            'ohrc_hw_config'), '/config/', LaunchConfiguration('robot'), '/', LaunchConfiguration('robot'), '_hw_config.yaml']),
+        DeclareLaunchArgument('hw_config', default_value='',
+                              description='Hardware config file (default: found from robot by ohrc_control.launch.py)'),
         DeclareLaunchArgument('admittance_config', default_value=[
             FindPackageShare('ohrc_control'), '/config/admittance_config.yaml']),
-        DeclareLaunchArgument('control_config', default_value=[FindPackageShare('ohrc_hw_config'), '/config/', LaunchConfiguration(
-            'robot'), '/', LaunchConfiguration('robot'), '_control_config_', LaunchConfiguration('controller'), '.yaml']),
+        DeclareLaunchArgument('control_config', default_value='',
+                              description='Control config file (default: found from robot by ohrc_control.launch.py)'),
         DeclareLaunchArgument('interface_config', default_value=[FindPackageShare(
             'ohrc_teleoperation'), '/config/', LaunchConfiguration('interface'), '_config.yaml']),
 

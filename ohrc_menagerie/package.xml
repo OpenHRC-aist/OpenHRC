@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>ohrc_menagerie</name>
+  <version>0.0.0</version>
+  <description>MuJoCo models of the OpenHRC robots that are not in MuJoCo Menagerie, laid out like Menagerie models</description>
+  <maintainer email="s.itadera@aist.go.jp">Shunki Itadera</maintainer>
+  <!-- Each model keeps the license of the robot description it was converted from (models/*/LICENSE). -->
+  <license>TODO</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

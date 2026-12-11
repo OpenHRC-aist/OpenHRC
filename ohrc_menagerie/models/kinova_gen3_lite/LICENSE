@@ -1,0 +1,5 @@
+This model is converted from kortex_description 0.2.3 (ROS 2 package ros-humble-kortex-description,
+repository https://github.com/Kinovarobotics/ros2_kortex), meshes included. Its package.xml declares the
+license "BSD"; the installed package does not ship the license text.
+
+TODO: replace this file with the LICENSE file of the ros2_kortex repository.

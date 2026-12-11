@@ -1,0 +1,120 @@
+<!-- Kinova Gen3 Lite (6 DoF) with its 2-finger gripper, converted from kortex_description 0.2.3
+     (robots/gen3_lite_gen3_lite_2f.xacro) with tools/urdf_to_mjcf.py. The gripper joints are fixed
+     (option fix-joint): the gripper is carried, not actuated. Tuned by hand after the conversion (no similar arm
+     in MuJoCo Menagerie):
+       - classes large (joints 1-3) and small (joints 4-6) with armature, damping and frictionloss scaled down
+         from Menagerie arms for this 5.2 kg arm,
+       - position actuators with kv = kp / 10 (as in Menagerie) and the URDF torque limits as forcerange.
+     Do not regenerate it with urdf_to_mjcf.py without re-applying these changes. -->
+<mujoco model="gen3_lite">
+  <compiler angle="radian" meshdir="assets" autolimits="true" />
+  <option integrator="implicitfast" />
+  <default>
+    <default class="gen3_lite">
+      <joint axis="0 0 1" frictionloss="0.2" />
+      <default class="large">
+        <joint armature="0.05" damping="2" />
+        <position kp="500" kv="50" forcerange="-10 10" />
+      </default>
+      <default class="small">
+        <joint armature="0.02" damping="1" />
+        <position kp="200" kv="20" forcerange="-7 7" />
+      </default>
+      <default class="visual">
+        <geom type="mesh" contype="0" conaffinity="0" group="2" />
+      </default>
+      <default class="collision">
+        <geom type="mesh" group="3" />
+      </default>
+    </default>
+  </default>
+  <asset>
+    <mesh name="base_link" file="base_link.stl" />
+    <mesh name="shoulder_link" file="shoulder_link.stl" />
+    <mesh name="arm_link" file="arm_link.stl" />
+    <mesh name="forearm_link" file="forearm_link.stl" />
+    <mesh name="lower_wrist_link" file="lower_wrist_link.stl" />
+    <mesh name="upper_wrist_link" file="upper_wrist_link.stl" />
+    <mesh name="gripper_base_link" file="gripper_base_link.stl" />
+    <mesh name="right_finger_prox_link" file="right_finger_prox_link.stl" />
+    <mesh name="right_finger_dist_link" file="right_finger_dist_link.stl" />
+    <mesh name="left_finger_prox_link" file="left_finger_prox_link.stl" />
+    <mesh name="left_finger_dist_link" file="left_finger_dist_link.stl" />
+  </asset>
+  <worldbody>
+    <body name="base_link" childclass="gen3_lite">
+      <inertial pos="0.00244324 0.00015573 0.0861674" quat="0.999765 0.000276221 -0.0211882 0.00451385" mass="1.14608" diaginertia="0.0033632 0.003311 0.000766919" />
+      <geom rgba="0.803 0.824 0.82 1" mesh="base_link" class="visual" />
+      <geom rgba="0.803 0.824 0.82 1" mesh="base_link" class="collision" />
+      <body name="shoulder_link" pos="0 0 0.12825">
+        <inertial pos="2.477e-05 0.0221353 0.0993769" quat="0.972429 0.233194 -0.000430944 0.00108761" mass="0.959744" diaginertia="0.00165947 0.00158128 0.000717195" />
+        <joint name="joint_1" range="-2.68 2.68" class="large" />
+        <geom rgba="0.803 0.824 0.82 1" mesh="shoulder_link" class="visual" />
+        <geom rgba="0.803 0.824 0.82 1" mesh="shoulder_link" class="collision" />
+        <body name="arm_link" pos="0 -0.03 0.115" quat="0.707105 0.707108 0 0">
+          <inertial pos="0.029983 0.211548 0.0453031" quat="0.534676 0.467794 -0.46336 0.529706" mass="1.17756" diaginertia="0.0115237 0.0114928 0.000839712" />
+          <joint name="joint_2" range="-2.61 2.61" class="large" />
+          <geom rgba="0.803 0.824 0.82 1" mesh="arm_link" class="visual" />
+          <geom rgba="0.803 0.824 0.82 1" mesh="arm_link" class="collision" />
+          <body name="forearm_link" pos="0 0.28 0" quat="-3.67321e-06 -1 0 0">
+            <inertial pos="0.0301559 0.0950221 0.0073555" quat="0.523543 0.49139 -0.473675 0.50997" mass="0.597677" diaginertia="0.00169754 0.00163253 0.000291376" />
+            <joint name="joint_3" range="-2.61 2.61" class="large" />
+            <geom rgba="0.803 0.824 0.82 1" mesh="forearm_link" class="visual" />
+            <geom rgba="0.803 0.824 0.82 1" mesh="forearm_link" class="collision" />
+            <body name="lower_wrist_link" pos="0 -0.14 0.02" quat="0.707105 0.707108 0 0">
+              <inertial pos="0.00575149 0.0100044 0.0871921" quat="0.700403 -0.13124 -0.134345 0.688595" mass="0.526934" diaginertia="0.000785199 0.000756398 0.000275722" />
+              <joint name="joint_4" range="-2.6 2.6" class="small" />
+              <geom rgba="0.803 0.824 0.82 1" mesh="lower_wrist_link" class="visual" />
+              <geom rgba="0.803 0.824 0.82 1" mesh="lower_wrist_link" class="collision" />
+              <body name="upper_wrist_link" pos="0.0285 0 0.105" quat="0.707105 0 0.707108 0">
+                <inertial pos="0.0805652 0.00980409 0.018728" quat="0.00431726 0.708285 -4.18922e-06 0.705913" mass="0.580973" diaginertia="0.00108466 0.00106374 0.000212638" />
+                <joint name="joint_5" range="-2.53 2.53" class="small" />
+                <geom rgba="0.803 0.824 0.82 1" mesh="upper_wrist_link" class="visual" />
+                <geom rgba="0.803 0.824 0.82 1" mesh="upper_wrist_link" class="collision" />
+                <body name="end_effector_link" pos="-0.105 0 0.0285" quat="0.707105 0 -0.707108 0">
+                  <joint name="joint_6" range="-2.6 2.6" class="small" />
+                  <body name="dummy_link">
+                    <body name="tool_frame" pos="0 0 0.13" quat="0.707107 0 0 0.707107" />
+                    <body name="gripper_base_link">
+                      <inertial pos="4.03e-06 1.08e-05 0.041397" quat="0.999999 -2.09897e-06 -0.00104876 0.000388495" mass="0.1395" diaginertia="0.00011614 0.00010327 9.70699e-05" />
+                      <geom rgba="0.803 0.824 0.82 1" mesh="gripper_base_link" class="visual" />
+                      <geom rgba="0.803 0.824 0.82 1" mesh="gripper_base_link" class="collision" />
+                      <body name="right_finger_prox_link" pos="0 -0.030501 0.070003" quat="0.627167 0.326463 0.6273 0.326463">
+                        <inertial pos="0.020257 0.0063483 6.991e-05" quat="0.598941 0.598941 0.375858 0.375858" mass="0.018385" diaginertia="5.25068e-06 4.77e-06 1.59932e-06" />
+                        <geom rgba="0.803 0.824 0.82 1" mesh="right_finger_prox_link" class="visual" />
+                        <geom rgba="0.803 0.824 0.82 1" mesh="right_finger_prox_link" class="collision" />
+                        <body name="right_finger_dist_link" pos="-0.045636 0.020423 0">
+                          <inertial pos="0.018488 0.0011091 0" quat="0.557345 0.557345 0.435162 0.435162" mass="0.010748" diaginertia="1.91e-06 1.61e-06 5.5e-07" />
+                          <geom rgba="0 0.055 0.525 1" mesh="right_finger_dist_link" class="visual" />
+                          <geom rgba="0 0.055 0.525 1" mesh="right_finger_dist_link" class="collision" />
+                        </body>
+                      </body>
+                      <body name="left_finger_prox_link" pos="0 0.0305 0.070003" quat="0.627167 -0.326463 0.6273 -0.326463">
+                        <inertial pos="0.020257 0.0063483 6.99e-05" quat="0.598941 0.598941 0.375858 0.375858" mass="0.018385" diaginertia="5.25068e-06 4.77e-06 1.59932e-06" />
+                        <geom rgba="0.803 0.824 0.82 1" mesh="left_finger_prox_link" class="visual" />
+                        <geom rgba="0.803 0.824 0.82 1" mesh="left_finger_prox_link" class="collision" />
+                        <body name="left_finger_dist_link" pos="-0.045636 -0.020423 6.9901e-05">
+                          <inertial pos="-0.018488 0.0011091 0" quat="0.557345 0.557345 0.435162 0.435162" mass="0.010748" diaginertia="1.91e-06 1.61e-06 5.5e-07" />
+                          <geom rgba="0 0.055 0.525 1" mesh="left_finger_dist_link" class="visual" />
+                          <geom rgba="0 0.055 0.525 1" mesh="left_finger_dist_link" class="collision" />
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="joint_1" joint="joint_1" class="large" ctrlrange="-2.68 2.68" />
+    <position name="joint_2" joint="joint_2" class="large" ctrlrange="-2.61 2.61" forcerange="-14 14" />
+    <position name="joint_3" joint="joint_3" class="large" ctrlrange="-2.61 2.61" />
+    <position name="joint_4" joint="joint_4" class="small" ctrlrange="-2.6 2.6" />
+    <position name="joint_5" joint="joint_5" class="small" ctrlrange="-2.53 2.53" />
+    <position name="joint_6" joint="joint_6" class="small" ctrlrange="-2.6 2.6" />
+  </actuator>
+</mujoco>
