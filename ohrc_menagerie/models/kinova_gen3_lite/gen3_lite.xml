@@ -1,7 +1,10 @@
 <!-- Kinova Gen3 Lite (6 DoF) with its 2-finger gripper, converted from kortex_description 0.2.3
-     (robots/gen3_lite_gen3_lite_2f.xacro) with tools/urdf_to_mjcf.py. The gripper joints are fixed
-     (option fix-joint): the gripper is carried, not actuated. Tuned by hand after the conversion (no similar arm
-     in MuJoCo Menagerie):
+     (robots/gen3_lite_gen3_lite_2f.xacro, default arguments) with tools/urdf_to_mjcf.py. The gripper joints are fixed
+     (option fix-joint), closed: the gripper is carried, not actuated. Closed is where the fingertips touch
+     with the finger coupling of the URDF (tip = -0.276 * bottom - 0.1): bottom joints 0.8 rad, tip joints
+     -0.321 rad. The URDF is the one of the real robot (use_fake_hardware false; the fake hardware variant
+     defines the finger frames differently).
+     Tuned by hand after the conversion (no similar arm in MuJoCo Menagerie):
        - classes large (joints 1-3) and small (joints 4-6) with armature, damping and frictionloss scaled down
          from Menagerie arms for this 5.2 kg arm,
        - position actuators with kv = kp / 10 (as in Menagerie) and the URDF torque limits as forcerange.
@@ -79,21 +82,21 @@
                       <inertial pos="4.03e-06 1.08e-05 0.041397" quat="0.999999 -2.09897e-06 -0.00104876 0.000388495" mass="0.1395" diaginertia="0.00011614 0.00010327 9.70699e-05" />
                       <geom rgba="0.803 0.824 0.82 1" mesh="gripper_base_link" class="visual" />
                       <geom rgba="0.803 0.824 0.82 1" mesh="gripper_base_link" class="collision" />
-                      <body name="right_finger_prox_link" pos="0 -0.030501 0.070003" quat="0.627167 0.326463 0.6273 0.326463">
+                      <body name="right_finger_prox_link" pos="0 -0.030501 0.070003" quat="0.70479 0.0564105 0.704912 0.0564623">
                         <inertial pos="0.020257 0.0063483 6.991e-05" quat="0.598941 0.598941 0.375858 0.375858" mass="0.018385" diaginertia="5.25068e-06 4.77e-06 1.59932e-06" />
                         <geom rgba="0.803 0.824 0.82 1" mesh="right_finger_prox_link" class="visual" />
                         <geom rgba="0.803 0.824 0.82 1" mesh="right_finger_prox_link" class="collision" />
-                        <body name="right_finger_dist_link" pos="-0.045636 0.020423 0">
+                        <body name="right_finger_dist_link" pos="-0.045636 0.020423 0" quat="0.987148 0 0 -0.159812">
                           <inertial pos="0.018488 0.0011091 0" quat="0.557345 0.557345 0.435162 0.435162" mass="0.010748" diaginertia="1.91e-06 1.61e-06 5.5e-07" />
                           <geom rgba="0 0.055 0.525 1" mesh="right_finger_dist_link" class="visual" />
                           <geom rgba="0 0.055 0.525 1" mesh="right_finger_dist_link" class="collision" />
                         </body>
                       </body>
-                      <body name="left_finger_prox_link" pos="0 0.0305 0.070003" quat="0.627167 -0.326463 0.6273 -0.326463">
+                      <body name="left_finger_prox_link" pos="0 0.0305 0.070003" quat="0.70479 -0.0564105 0.704912 -0.0564623">
                         <inertial pos="0.020257 0.0063483 6.99e-05" quat="0.598941 0.598941 0.375858 0.375858" mass="0.018385" diaginertia="5.25068e-06 4.77e-06 1.59932e-06" />
                         <geom rgba="0.803 0.824 0.82 1" mesh="left_finger_prox_link" class="visual" />
                         <geom rgba="0.803 0.824 0.82 1" mesh="left_finger_prox_link" class="collision" />
-                        <body name="left_finger_dist_link" pos="-0.045636 -0.020423 6.9901e-05">
+                        <body name="left_finger_dist_link" pos="-0.045636 -0.020423 6.9901e-05" quat="0.987148 0 0 0.159812">
                           <inertial pos="-0.018488 0.0011091 0" quat="0.557345 0.557345 0.435162 0.435162" mass="0.010748" diaginertia="1.91e-06 1.61e-06 5.5e-07" />
                           <geom rgba="0 0.055 0.525 1" mesh="left_finger_dist_link" class="visual" />
                           <geom rgba="0 0.055 0.525 1" mesh="left_finger_dist_link" class="collision" />

@@ -12,6 +12,8 @@ import tempfile
 import xml.dom.minidom
 import xml.etree.ElementTree as ET
 
+import numpy as np
+
 import xacro
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch.actions import Shutdown
@@ -166,16 +168,53 @@ def set_ros2_control(doc, joints, scene_file, headless=False):
             element(joint, 'state_interface', name=state)
 
 
+def _rpy_to_matrix(rpy):
+    r, p, y = rpy
+    rx = np.array([[1, 0, 0], [0, np.cos(r), -np.sin(r)], [0, np.sin(r), np.cos(r)]])
+    ry = np.array([[np.cos(p), 0, np.sin(p)], [0, 1, 0], [-np.sin(p), 0, np.cos(p)]])
+    rz = np.array([[np.cos(y), -np.sin(y), 0], [np.sin(y), np.cos(y), 0], [0, 0, 1]])
+    return rz @ ry @ rx
+
+
+def _fixed_origin(xyz, rpy, joint_type, axis, position):
+    """Origin (xyz, rpy) of a joint fixed at position: its motion is folded into the origin
+    (same as fixed_origin in ohrc_menagerie/tools/urdf_to_mjcf.py)."""
+    xyz, rpy, axis = np.array(xyz, float), np.array(rpy, float), np.array(axis, float) / np.linalg.norm(axis)
+    rot = _rpy_to_matrix(rpy)
+    if joint_type == 'prismatic':
+        return xyz + rot @ axis * position, rpy
+    k = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+    m = rot @ (np.eye(3) + np.sin(position) * k + (1 - np.cos(position)) * k @ k)
+    return xyz, np.array([np.arctan2(m[2, 1], m[2, 2]), np.arcsin(np.clip(-m[2, 0], -1, 1)), np.arctan2(m[1, 0], m[0, 0])])
+
+
 def fix_joints(doc, joints):
-    """Make the given URDF joints fixed, matching joints fixed in the MuJoCo model (e.g. a carried gripper)."""
+    """
+    Make URDF joints fixed, matching joints fixed in the MuJoCo model (e.g. a carried gripper).
+
+    joints: {joint name: position} (or a list of names, fixed at 0), with the positions used for the model.
+    """
+    joints = joints if isinstance(joints, dict) else {name: 0.0 for name in joints}
     found = set()
     for joint in doc.documentElement.getElementsByTagName('joint'):
-        if joint.parentNode is doc.documentElement and joint.getAttribute('name') in joints:
-            joint.setAttribute('type', 'fixed')
-            for tag in ('limit', 'mimic', 'axis', 'dynamics', 'safety_controller'):
-                for el in list(joint.getElementsByTagName(tag)):
-                    joint.removeChild(el)
-            found.add(joint.getAttribute('name'))
+        name = joint.getAttribute('name')
+        if joint.parentNode is not doc.documentElement or name not in joints:
+            continue
+        if joints[name]:
+            origins = joint.getElementsByTagName('origin')
+            origin = origins[0] if origins else joint.appendChild(doc.createElement('origin'))
+            axes = joint.getElementsByTagName('axis')
+            axis = axes[0].getAttribute('xyz') if axes else '1 0 0'
+            xyz, rpy = _fixed_origin((origin.getAttribute('xyz') or '0 0 0').split(),
+                                     (origin.getAttribute('rpy') or '0 0 0').split(),
+                                     joint.getAttribute('type'), axis.split(), joints[name])
+            origin.setAttribute('xyz', ' '.join(f'{v:.9g}' for v in xyz))
+            origin.setAttribute('rpy', ' '.join(f'{v:.9g}' for v in rpy))
+        joint.setAttribute('type', 'fixed')
+        for tag in ('limit', 'mimic', 'axis', 'dynamics', 'safety_controller'):
+            for el in list(joint.getElementsByTagName(tag)):
+                joint.removeChild(el)
+        found.add(name)
     if set(joints) - found:
         raise RuntimeError(f'Joints to fix not found in the URDF: {sorted(set(joints) - found)}')
 
@@ -185,8 +224,9 @@ def get_robot_description(xacro_file, mappings, model_dir, robot_file, joint_map
     """
     URDF (string) for mujoco_ros2_control from xacro_file, with the scene built from the robot
     <model_dir>/<robot_file> of ohrc_menagerie or MuJoCo Menagerie (see find_model_dir).
-    joint_map maps the model joint names to the URDF joint names. fixed_joints are URDF joints that are fixed
-    in the model; they are made fixed in the URDF too, so that their links still get a transform.
+    joint_map maps the model joint names to the URDF joint names. fixed_joints ({name: position} or a list
+    of names fixed at 0) are URDF joints that are fixed in the model; they are made fixed at the same position in the
+    URDF too, so that their links still get a transform and match the model.
     """
     doc = xacro.process_file(xacro_file, mappings=mappings)
     if not isinstance(doc, xml.dom.minidom.Document):

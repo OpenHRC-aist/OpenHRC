@@ -1,0 +1,136 @@
+<!-- Universal Robots UR3 (CB3, 6 DoF), converted from ur_description 2.16.0 (urdf/ur.urdf.xacro with ur_type:=ur3
+     name:=ur3) with tools/urdf_to_mjcf.py. The visual DAE meshes are split in one OBJ per material, so the
+     materials keep the names of the DAE files. Base and shoulder collision meshes overlap: their contact is
+     excluded (contact section).
+     Tuned by hand after the conversion (no UR3 in MuJoCo Menagerie): the UR5e Menagerie tuning scaled by the
+     UR3 torque limits (56, 56, 28, 12, 12, 12 Nm): armature 0.1, no joint damping, class size2 (shoulder pan,
+     shoulder lift, elbow with forcerange 28 Nm) kp 750 kv 150 forcerange 56 Nm, class size0 (wrists) kp 200 kv 40
+     forcerange 12 Nm. kv = kp / 5 as for the UR5e: tracking lags about 0.2 s behind the command.
+     Mass 10.6 kg (datasheet 11 kg).
+     Do not regenerate it with urdf_to_mjcf.py without re-applying these changes. -->
+<mujoco model="ur3">
+  <compiler angle="radian" meshdir="assets" autolimits="true" />
+  <option integrator="implicitfast" />
+  <default>
+    <default class="ur3">
+      <joint axis="0 0 1" armature="0.1" />
+      <default class="size2">
+        <position kp="750" kv="150" forcerange="-56 56" />
+      </default>
+      <default class="size0">
+        <position kp="200" kv="40" forcerange="-12 12" />
+      </default>
+      <default class="visual">
+        <geom type="mesh" contype="0" conaffinity="0" group="2" />
+      </default>
+      <default class="collision">
+        <geom type="mesh" group="3" />
+      </default>
+    </default>
+  </default>
+  <asset>
+    <material name="Material_002" rgba="0 0 0 1" />
+    <material name="Material_001" rgba="0.271 0.271 0.271 1" />
+    <material name="blau" rgba="0.251 0.349 0.408 1" />
+    <material name="Rohr" rgba="0.337 0.337 0.337 1" />
+    <material name="verbindung" rgba="0.141 0.141 0.141 1" />
+    <material name="grey_001" rgba="0.0392 0.0392 0.0392 1" />
+    <material name="blau_001" rgba="0.2 0.278 0.329 1" />
+    <material name="verbindung_001" rgba="0.114 0.114 0.114 1" />
+    <mesh name="base_0" file="base_0.obj" />
+    <mesh name="base_1" file="base_1.obj" />
+    <mesh name="base" file="base.stl" />
+    <mesh name="shoulder_0" file="shoulder_0.obj" />
+    <mesh name="shoulder_1" file="shoulder_1.obj" />
+    <mesh name="shoulder_2" file="shoulder_2.obj" />
+    <mesh name="shoulder" file="shoulder.stl" />
+    <mesh name="upperarm_0" file="upperarm_0.obj" />
+    <mesh name="upperarm_1" file="upperarm_1.obj" />
+    <mesh name="upperarm_2" file="upperarm_2.obj" />
+    <mesh name="upperarm" file="upperarm.stl" />
+    <mesh name="forearm_0" file="forearm_0.obj" />
+    <mesh name="forearm_1" file="forearm_1.obj" />
+    <mesh name="forearm_2" file="forearm_2.obj" />
+    <mesh name="forearm" file="forearm.stl" />
+    <mesh name="wrist1_0" file="wrist1_0.obj" />
+    <mesh name="wrist1_1" file="wrist1_1.obj" />
+    <mesh name="wrist1" file="wrist1.stl" />
+    <mesh name="wrist2_0" file="wrist2_0.obj" />
+    <mesh name="wrist2_1" file="wrist2_1.obj" />
+    <mesh name="wrist2" file="wrist2.stl" />
+    <mesh name="wrist3_0" file="wrist3_0.obj" />
+    <mesh name="wrist3_1" file="wrist3_1.obj" />
+    <mesh name="wrist3" file="wrist3.stl" />
+  </asset>
+  <worldbody>
+    <body name="base_link" childclass="ur3">
+      <body name="base_link_inertia" quat="0 0 0 1">
+        <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="2" diaginertia="0.005625 0.00305317 0.00305317" />
+        <geom quat="0 0 0 1" mesh="base_0" class="visual" material="Material_002" />
+        <geom quat="0 0 0 1" mesh="base_1" class="visual" material="Material_001" />
+        <geom quat="0 0 0 1" mesh="base" class="collision" />
+        <body name="shoulder_link" pos="0 0 0.1519">
+          <inertial pos="0 0 -0.02" mass="2" diaginertia="0.00809317 0.00809317 0.005625" />
+          <joint name="shoulder_pan_joint" range="-6.28319 6.28319" class="size2" />
+          <geom quat="0 0 0 1" mesh="shoulder_0" class="visual" material="grey_001" />
+          <geom quat="0 0 0 1" mesh="shoulder_1" class="visual" material="blau_001" />
+          <geom quat="0 0 0 1" mesh="shoulder_2" class="visual" material="verbindung_001" />
+          <geom quat="0 0 0 1" mesh="shoulder" class="collision" />
+          <body name="upper_arm_link" quat="0.707107 0.707107 0 0">
+            <inertial pos="-0.11365 0 0.1157" mass="3.42" diaginertia="0.0217285 0.0217285 0.00961875" />
+            <joint name="shoulder_lift_joint" range="-6.28319 6.28319" class="size2" />
+            <geom pos="0 0 0.1198" quat="0.5 0.5 -0.5 -0.5" mesh="upperarm_0" class="visual" material="Rohr" />
+            <geom pos="0 0 0.1198" quat="0.5 0.5 -0.5 -0.5" mesh="upperarm_1" class="visual" material="verbindung" />
+            <geom pos="0 0 0.1198" quat="0.5 0.5 -0.5 -0.5" mesh="upperarm_2" class="visual" material="blau" />
+            <geom pos="0 0 0.1198" quat="0.5 0.5 -0.5 -0.5" mesh="upperarm" class="collision" />
+            <body name="forearm_link" pos="-0.24365 0 0">
+              <inertial pos="-0.16325 0 0.0238" mass="1.26" diaginertia="0.00654681 0.00654681 0.00354375" />
+              <joint name="elbow_joint" range="-3.14159 3.14159" class="size2" />
+              <geom pos="0 0 0.0275" quat="0.5 0.5 -0.5 -0.5" mesh="forearm_0" class="visual" material="blau" />
+              <geom pos="0 0 0.0275" quat="0.5 0.5 -0.5 -0.5" mesh="forearm_1" class="visual" material="Rohr" />
+              <geom pos="0 0 0.0275" quat="0.5 0.5 -0.5 -0.5" mesh="forearm_2" class="visual" material="verbindung" />
+              <geom pos="0 0 0.0275" quat="0.5 0.5 -0.5 -0.5" mesh="forearm" class="collision" />
+              <body name="wrist_1_link" pos="-0.21325 0 0.11235">
+                <inertial pos="0 -0.01 0" quat="0.5 0.5 -0.5 0.5" mass="0.8" diaginertia="0.00225 0.00161064 0.00161064" />
+                <joint name="wrist_1_joint" range="-6.28319 6.28319" class="size0" />
+                <geom pos="0 0 -0.085" quat="0.707107 0.707107 0 0" mesh="wrist1_0" class="visual" material="blau" />
+                <geom pos="0 0 -0.085" quat="0.707107 0.707107 0 0" mesh="wrist1_1" class="visual" material="verbindung" />
+                <geom pos="0 0 -0.085" quat="0.707107 0.707107 0 0" mesh="wrist1" class="collision" />
+                <body name="wrist_2_link" pos="0 -0.08535 -1.75056e-11" quat="0.707107 0.707107 0 0">
+                  <inertial pos="0 0.01 0" quat="0.5 0.5 -0.5 0.5" mass="0.8" diaginertia="0.00225 0.00157217 0.00157217" />
+                  <joint name="wrist_2_joint" range="-6.28319 6.28319" class="size0" />
+                  <geom pos="0 0 -0.083" mesh="wrist2_0" class="visual" material="verbindung" />
+                  <geom pos="0 0 -0.083" quat="1 0 0 0" mesh="wrist2_1" class="visual" material="blau" />
+                  <geom pos="0 0 -0.083" quat="1 0 0 0" mesh="wrist2" class="collision" />
+                  <body name="wrist_3_link" pos="0 0.0819 -1.6798e-11" quat="0.707107 -0.707107 0 0">
+                    <inertial pos="0 0 -0.02" quat="0.5 0.5 -0.5 0.5" mass="0.35" diaginertia="0.0001792 0.000136267 0.000136267" />
+                    <joint name="wrist_3_joint" class="size0" />
+                    <geom pos="0 -0.002 -0.082" quat="0.707107 0.707107 0 0" mesh="wrist3_0" class="visual" material="verbindung" />
+                    <geom pos="0 -0.002 -0.082" quat="0.707107 0.707107 0 0" mesh="wrist3_1" class="visual" material="Rohr" />
+                    <geom pos="0 -0.002 -0.082" quat="0.707107 0.707107 0 0" mesh="wrist3" class="collision" />
+                    <body name="ft_frame" quat="0 1 0 0" />
+                    <body name="flange" quat="0.5 -0.5 -0.5 -0.5">
+                      <body name="tool0" quat="0.5 0.5 0.5 0.5" />
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="base" quat="0 0 0 1" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="base_link_inertia" body2="shoulder_link" />
+  </contact>
+  <actuator>
+    <position name="shoulder_pan_joint" joint="shoulder_pan_joint" ctrlrange="-6.28319 6.28319" class="size2" />
+    <position name="shoulder_lift_joint" joint="shoulder_lift_joint" ctrlrange="-6.28319 6.28319" class="size2" />
+    <position name="elbow_joint" joint="elbow_joint" ctrlrange="-3.14159 3.14159" class="size2" forcerange="-28 28" />
+    <position name="wrist_1_joint" joint="wrist_1_joint" ctrlrange="-6.28319 6.28319" class="size0" />
+    <position name="wrist_2_joint" joint="wrist_2_joint" ctrlrange="-6.28319 6.28319" class="size0" />
+    <position name="wrist_3_joint" joint="wrist_3_joint" class="size0" />
+  </actuator>
+</mujoco>

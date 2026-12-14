@@ -1,6 +1,6 @@
 # Kinova Gen3 Lite simulated in MuJoCo with mujoco_ros2_control and the ohrc_menagerie model
 # (ohrc_menagerie/models/kinova_gen3_lite, converted from kortex_description). The gripper is carried but not
-# actuated: its joints are fixed in the model and in the URDF.
+# actuated: its joints are fixed, closed, in the model and in the URDF.
 import importlib.util
 import os
 
@@ -16,11 +16,13 @@ CONTROLLERS = ['joint_state_broadcaster', 'joint_position_controller']
 MODEL_DIR = 'kinova_gen3_lite'
 ROBOT_FILE = 'gen3_lite.xml'
 JOINT_MAP = {f'joint_{i}': f'joint_{i}' for i in range(1, 7)}
-GRIPPER_JOINTS = ['right_finger_bottom_joint', 'right_finger_tip_joint',
-                  'left_finger_bottom_joint', 'left_finger_tip_joint']
-# The URDF of kortex_bringup gen3_lite.launch.py (the real robot), without its hardware.
+# Closed gripper, as fixed in the model (see the comment at the top of ohrc_menagerie gen3_lite.xml).
+GRIPPER_JOINTS = {'right_finger_bottom_joint': 0.8, 'right_finger_tip_joint': -0.321,
+                  'left_finger_bottom_joint': 0.8, 'left_finger_tip_joint': -0.321}
+# The URDF of kortex_bringup gen3_lite.launch.py for the real robot (its ros2_control block is replaced). Keep
+# use_fake_hardware false: the fake hardware variant defines the finger frames differently from the model.
 XACRO_FILE = os.path.join('robots', 'gen3_lite_gen3_lite_2f.xacro')
-XACRO_MAPPINGS = {'use_fake_hardware': 'true'}
+XACRO_MAPPINGS = {}
 
 
 def load_ohrc_mujoco():
