@@ -96,7 +96,7 @@ void CartController::init(std::string robot, std::string hw_config) {
   gripperCmdPublisher = node->create_publisher<std_msgs::msg::Float64>("/" + robot_ns + "gripper_command", rclcpp::QoS(1));
 
   if (robot_ns != "")
-    service = node->create_service<std_srvs::srv::Trigger>("/" + robot_ns + "reset", std::bind(&CartController::resetService, this, _1, _2), rmw_qos_profile_services_default,
+    service = node->create_service<std_srvs::srv::Trigger>("/" + robot_ns + "reset", std::bind(&CartController::resetService, this, _1, _2), rclcpp::ServicesQoS(),
                                                            options.callback_group);
 
   if (initPoseFrame[0] == '/')

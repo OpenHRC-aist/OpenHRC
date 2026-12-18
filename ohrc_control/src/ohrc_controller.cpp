@@ -95,8 +95,8 @@ void OhrcController::initMenbers(const std::vector<std::string> robots, const st
   multimyik_solver_ptr = std::make_unique<MyIK::MyIK>(node, base_link, tip_link, T_base_root, myik_ptr);
 
   resetServer =
-      this->create_service<std_srvs::srv::SetBool>("/reset", std::bind(&OhrcController::resetService, this, _1, _2), rmw_qos_profile_services_default, options.callback_group);
-  priorityServer = this->create_service<ohrc_msgs::srv::SetPriority>("/set_priority", std::bind(&OhrcController::priorityService, this, _1, _2), rmw_qos_profile_services_default,
+      this->create_service<std_srvs::srv::SetBool>("/reset", std::bind(&OhrcController::resetService, this, _1, _2), rclcpp::ServicesQoS(), options.callback_group);
+  priorityServer = this->create_service<ohrc_msgs::srv::SetPriority>("/set_priority", std::bind(&OhrcController::priorityService, this, _1, _2), rclcpp::ServicesQoS(),
                                                                      options.callback_group);
 
   for (size_t i = 0; i < nRobot; i = i + 2)

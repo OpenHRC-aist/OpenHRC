@@ -135,7 +135,7 @@ public:
     forceLpf = std::make_unique<geometry_msgs_utility::WrenchStamped>(paramLpf, paramDeadZone);
     forceLpf_.reset(new geometry_msgs_utility::WrenchStamped(paramLpf, paramDeadZone));
 
-    service = node->create_service<std_srvs::srv::Trigger>("reset_ft_offset", std::bind(&FTFilter::reset_offset, this, _1, _2), rmw_qos_profile_services_default, callback_group);
+    service = node->create_service<std_srvs::srv::Trigger>("reset_ft_offset", std::bind(&FTFilter::reset_offset, this, _1, _2), rclcpp::ServicesQoS(), callback_group);
 
     sub = this->create_subscription<geometry_msgs::msg::WrenchStamped>(topic_name_raw, rclcpp::QoS(1), std::bind(&FTFilter::cbForce, this, _1));
     pub = node->create_publisher<geometry_msgs::msg::WrenchStamped>(topic_name_filtered, 1);

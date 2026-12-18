@@ -2,10 +2,11 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPOS_FILE="${SCRIPT_DIR}/ohrc_repos.repos"
 WS_SRC="$(dirname "${SCRIPT_DIR}")"
+# REPOS_FILE (ohrc_repos.<distro>.repos) and the apt package names depend on the ROS distro,
+# so they are set by resolve_ros_distro below.
 
-# Robot -> repositories (keys in ohrc_repos.repos) required for that robot.
+# Robot -> repositories (keys in ohrc_repos.<distro>.repos) required for that robot.
 ROBOTS=(franka xarm crane_x7 mycobot gen3_lite)
 # Additional optional software (not robots), shown in a separate menu.
 OPTIONALS=(mujoco)
@@ -14,11 +15,9 @@ declare -A ROBOT_REPOS=(
     [xarm]="xarm_ros2"
     [crane_x7]="crane_x7_ros crane_x7_description"
     [mycobot]="mycobot_ros2 warehouse_ros_mongo"
-    [gen3_lite]=""  # Installed from apt binaries, no source repos.
+    [gen3_lite]=""  # From apt binaries if released for the distro, else ros2_kortex from source (resolve_ros_distro).
     [mujoco]=""     # MuJoCo simulator support (not a robot): see ohrc_hw_config/sim.md.
 )
-GEN3_LITE_PKG="ros-humble-kortex-bringup"
-MUJOCO_PKG="ros-humble-mujoco-ros2-control"
 MENAGERIE_URL="https://github.com/google-deepmind/mujoco_menagerie.git"
 # Only these MuJoCo Menagerie models are checked out (sparse clone).
 MENAGERIE_MODELS=(franka_emika_panda franka_fr3)
@@ -43,6 +42,9 @@ Additional Optional Software (pass the name as an argument, or the letter in the
 
 "mujoco" installs mujoco_ros2_control and the MuJoCo Menagerie models
 used by the Panda and FR3 simulations (see ohrc_hw_config/sim.md).
+
+The ROS distro is taken from \$ROS_DISTRO (source your ROS 2 setup first),
+and the repositories from ohrc_repos.<distro>.repos.
 
 Example: $(basename "$0") franka xarm
 EOF
@@ -101,6 +103,39 @@ select_interactive() {
     optionals="$(select_optionals)" || return 1
     printf '%s\n' $robots $optionals
 }
+
+# Sets ROS_DISTRO (from the environment, or the only distro in /opt/ros), REPOS_FILE and the apt package names.
+resolve_ros_distro() {
+    if [[ -z "${ROS_DISTRO:-}" ]]; then
+        local distros=()
+        [[ -d /opt/ros ]] && mapfile -t distros < <(ls /opt/ros)
+        if [[ ${#distros[@]} -eq 1 ]]; then
+            ROS_DISTRO="${distros[0]}"
+        else
+            echo "ROS_DISTRO is not set. Source your ROS 2 setup first, e.g.: source /opt/ros/jazzy/setup.bash" >&2
+            exit 1
+        fi
+    fi
+    REPOS_FILE="${SCRIPT_DIR}/ohrc_repos.${ROS_DISTRO}.repos"
+    if [[ ! -f "${REPOS_FILE}" ]]; then
+        echo "ROS distro '${ROS_DISTRO}' is not supported: ${REPOS_FILE} not found." >&2
+        exit 1
+    fi
+    GEN3_LITE_PKG="ros-${ROS_DISTRO}-kortex-bringup"
+    MUJOCO_PKG="ros-${ROS_DISTRO}-mujoco-ros2-control"
+    # kortex_bringup is not released as a binary for every distro (e.g. Jazzy): build ros2_kortex from source then.
+    GEN3_LITE_FROM_APT=true
+    if ! apt-cache show "${GEN3_LITE_PKG}" &>/dev/null; then
+        GEN3_LITE_FROM_APT=false
+        ROBOT_REPOS[gen3_lite]="ros2_kortex"
+    fi
+}
+
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+esac
+resolve_ros_distro
+echo "ROS distro: ${ROS_DISTRO} (repositories from $(basename "${REPOS_FILE}"))"
 
 if [[ $# -eq 0 ]]; then
     if [[ -t 0 ]]; then
@@ -225,11 +260,17 @@ if has_robot mycobot; then
 fi
 
 if has_robot gen3_lite; then
-    if dpkg -s "${GEN3_LITE_PKG}" &>/dev/null; then
-        progress "${GEN3_LITE_PKG} already installed"
+    if [[ "${GEN3_LITE_FROM_APT}" == true ]]; then
+        if dpkg -s "${GEN3_LITE_PKG}" &>/dev/null; then
+            progress "${GEN3_LITE_PKG} already installed"
+        else
+            sudo apt-get install -y "${GEN3_LITE_PKG}"
+            progress "Installed ${GEN3_LITE_PKG}"
+        fi
     else
-        sudo apt-get install -y "${GEN3_LITE_PKG}"
-        progress "Installed ${GEN3_LITE_PKG}"
+        # ros2_kortex was imported from source; its MoveIt config is not used by OpenHRC.
+        touch ros2_kortex/kortex_moveit_config/COLCON_IGNORE
+        progress "Created COLCON_IGNORE for kortex_moveit_config (${GEN3_LITE_PKG} is not released, ros2_kortex is built from source)"
     fi
 fi
 
