@@ -7,21 +7,29 @@ WS_SRC="$(dirname "${SCRIPT_DIR}")"
 
 # Robot -> repositories (keys in ohrc_repos.repos) required for that robot.
 ROBOTS=(franka xarm crane_x7 mycobot gen3_lite)
+# Additional optional software (not robots), shown in a separate menu.
+OPTIONALS=(mujoco)
 declare -A ROBOT_REPOS=(
     [franka]="franka_ros2 franka_description"
     [xarm]="xarm_ros2"
     [crane_x7]="crane_x7_ros crane_x7_description"
     [mycobot]="mycobot_ros2 warehouse_ros_mongo"
     [gen3_lite]=""  # Installed from apt binaries, no source repos.
+    [mujoco]=""     # MuJoCo simulator support (not a robot): see ohrc_hw_config/sim.md.
 )
 GEN3_LITE_PKG="ros-humble-kortex-bringup"
+MUJOCO_PKG="ros-humble-mujoco-ros2-control"
+MENAGERIE_URL="https://github.com/google-deepmind/mujoco_menagerie.git"
+# Only these MuJoCo Menagerie models are checked out (sparse clone).
+MENAGERIE_MODELS=(franka_emika_panda franka_fr3)
 
 usage() {
     cat <<EOF
-Usage: $(basename "$0") [robot ...]
+Usage: $(basename "$0") [robot|software ...]
 
-Imports the repositories and dependencies for the selected robots.
-Without arguments, an interactive menu is shown.
+Imports the repositories and dependencies for the selected robots and
+additional optional software. Without arguments, interactive menus are shown.
+"all" as an argument selects every robot and all optional software.
 
 Robots (pass the name as an argument, or the number in the menu):
   0) all
@@ -29,20 +37,27 @@ Robots (pass the name as an argument, or the number in the menu):
   2) xarm
   ...
 
+Additional Optional Software (pass the name as an argument, or the letter in the menu):
+  a) all
+  b) mujoco
+
+"mujoco" installs mujoco_ros2_control and the MuJoCo Menagerie models
+used by the Panda and FR3 simulations (see ohrc_hw_config/sim.md).
+
 Example: $(basename "$0") franka xarm
 EOF
 }
 
-select_interactive() {
+select_robots() {
     echo "Select the robots to install (space-separated numbers):" >&2
-    echo "  0) all" >&2
+    echo "  0) all [CAUTION: It may take a while to install all robots at once]" >&2
     local i
     for i in "${!ROBOTS[@]}"; do
         printf "  %d) %s\n" "$((i + 1))" "${ROBOTS[$i]}" >&2
     done
     local reply
     read -rp "> " reply
-    [[ -z "${reply// /}" || "$reply" =~ ^[[:space:]]*0[[:space:]]*$ ]] && { echo all; return; }
+    [[ -z "${reply// /}" || "$reply" =~ ^[[:space:]]*0[[:space:]]*$ ]] && { printf '%s\n' "${ROBOTS[@]}"; return; }
     local picks=()
     for i in $reply; do
         if [[ "$i" =~ ^[0-9]+$ ]] && (( i >= 1 && i <= ${#ROBOTS[@]} )); then
@@ -53,6 +68,38 @@ select_interactive() {
         fi
     done
     printf '%s\n' "${picks[@]}"
+}
+
+select_optionals() {
+    echo "Select the Additional Optional Software to install (space-separated letters, empty for none):" >&2
+    echo "  a) all" >&2
+    local i letters=(b c d e f g h i j k l m n o p q r s t u v w x y z)
+    for i in "${!OPTIONALS[@]}"; do
+        printf "  %s) %s\n" "${letters[$i]}" "${OPTIONALS[$i]}" >&2
+    done
+    local reply
+    read -rp "> " reply
+    [[ -z "${reply// /}" ]] && return
+    [[ "$reply" =~ ^[[:space:]]*[aA][[:space:]]*$ ]] && { printf '%s\n' "${OPTIONALS[@]}"; return; }
+    local picks=() c j found
+    for c in $reply; do
+        found=
+        for j in "${!OPTIONALS[@]}"; do
+            [[ "${c,,}" == "${letters[$j]}" ]] && { picks+=("${OPTIONALS[$j]}"); found=1; break; }
+        done
+        if [[ -z "$found" ]]; then
+            echo "Invalid selection: $c" >&2
+            return 1
+        fi
+    done
+    [[ ${#picks[@]} -gt 0 ]] && printf '%s\n' "${picks[@]}"
+}
+
+select_interactive() {
+    local robots optionals
+    robots="$(select_robots)" || return 1
+    optionals="$(select_optionals)" || return 1
+    printf '%s\n' $robots $optionals
 }
 
 if [[ $# -eq 0 ]]; then
@@ -70,12 +117,12 @@ else
 fi
 
 if [[ " ${SELECTED[*]} " == *" all "* ]]; then
-    SELECTED=("${ROBOTS[@]}")
+    SELECTED=("${ROBOTS[@]}" "${OPTIONALS[@]}")
 fi
 
 for robot in "${SELECTED[@]}"; do
     if [[ -z "${ROBOT_REPOS[$robot]+x}" ]]; then
-        echo "Unknown robot: '$robot'" >&2
+        echo "Unknown robot or software: '$robot'" >&2
         usage >&2
         exit 1
     fi
@@ -98,6 +145,7 @@ has_robot franka && TOTAL=$((TOTAL + 1))
 has_robot xarm && TOTAL=$((TOTAL + 2))
 has_robot mycobot && TOTAL=$((TOTAL + 3))
 has_robot gen3_lite && TOTAL=$((TOTAL + 1))
+has_robot mujoco && TOTAL=$((TOTAL + 2))
 STEP=0
 
 progress() {
@@ -183,6 +231,23 @@ if has_robot gen3_lite; then
         sudo apt-get install -y "${GEN3_LITE_PKG}"
         progress "Installed ${GEN3_LITE_PKG}"
     fi
+fi
+
+if has_robot mujoco; then
+    if dpkg -s "${MUJOCO_PKG}" &>/dev/null; then
+        progress "${MUJOCO_PKG} already installed"
+    else
+        sudo apt-get install -y "${MUJOCO_PKG}"
+        progress "Installed ${MUJOCO_PKG}"
+    fi
+
+    if [[ ! -d mujoco_menagerie/.git ]]; then
+        git clone --filter=blob:none --sparse --depth 1 "${MENAGERIE_URL}" mujoco_menagerie
+    fi
+    git -C mujoco_menagerie sparse-checkout set "${MENAGERIE_MODELS[@]}"
+    # Menagerie has a pyproject.toml; keep colcon from treating it as a package.
+    touch mujoco_menagerie/COLCON_IGNORE
+    progress "Cloned MuJoCo Menagerie models: ${MENAGERIE_MODELS[*]}"
 fi
 
 echo "Done."

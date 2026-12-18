@@ -2,13 +2,22 @@
 
 OpenHRC requires two config files: hardware config file for each robot system and control config file for the controller setup.
 
+Each robot has one folder. Files shared by the real robot and its simulation are in the folder itself; the files of the real robot are in `real/` (no suffix), the files of the simulation in `sim/` (`_sim` suffix):
+```
+ohrc_hw_config/config/(robot)/(robot)_control_config_(publisher).yaml   shared
+ohrc_hw_config/config/(robot)/real/(robot)_hw_config.yaml               real robot:  robot:=(robot)
+ohrc_hw_config/config/(robot)/sim/(robot)_sim_hw_config.yaml            simulation:  robot:=(robot)_sim
+ohrc_hw_config/config/(robot)/sim/(robot)_sim_control.launch.py         simulation launch file
+```
+
 
 
 
 ## hardware config file
 The naming rule for the hardware configuration files is as follows:
 ```
-ohrc_hw_config/config/(robot)/(robot)_hw_config.yaml
+ohrc_hw_config/config/(robot)/real/(robot)_hw_config.yaml       (robot:=(robot))
+ohrc_hw_config/config/(robot)/sim/(robot)_sim_hw_config.yaml    (robot:=(robot)_sim)
 ```
 
 
@@ -21,6 +30,7 @@ The naming rule for the control configuration files is as follows:
 ```
 ohrc_hw_config/config/(robot)/(robot)_control_config_(publisher).yaml
 ```
+A simulation can override it with `ohrc_hw_config/config/(robot)/sim/(robot)_sim_control_config_(publisher).yaml`.
 
 The table below lists the currently implemented options for the parameters:
 |argument | options|
