@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WS_SRC="$(dirname "${SCRIPT_DIR}")"
-# REPOS_FILE (ohrc_repos.<distro>.repos) and the apt package names depend on the ROS distro,
+# REPOS_FILE (ohrc_repos.<distro>.repos) and the MuJoCo apt package name depend on the ROS distro,
 # so they are set by resolve_ros_distro below.
 
 # Robot -> repositories (keys in ohrc_repos.<distro>.repos) required for that robot.
@@ -15,8 +15,12 @@ declare -A ROBOT_REPOS=(
     [xarm]="xarm_ros2"
     [crane_x7]="crane_x7_ros crane_x7_description"
     [mycobot]="mycobot_ros2 warehouse_ros_mongo"
-    [gen3_lite]=""  # From apt binaries if released for the distro, else ros2_kortex from source (resolve_ros_distro).
+    [gen3_lite]="ros2_kortex"  # Built from source on every distro (no kortex_bringup binary for Jazzy).
     [mujoco]=""     # MuJoCo simulator support (not a robot): see ohrc_hw_config/sim.md.
+)
+# Short notes shown next to a robot in the menu.
+declare -A ROBOT_NOTES=(
+    [mycobot]="(Humble only)"
 )
 MENAGERIE_URL="https://github.com/google-deepmind/mujoco_menagerie.git"
 # Only these MuJoCo Menagerie models are checked out (sparse clone).
@@ -46,6 +50,9 @@ used by the Panda and FR3 simulations (see ohrc_hw_config/sim.md).
 The ROS distro is taken from \$ROS_DISTRO (source your ROS 2 setup first),
 and the repositories from ohrc_repos.<distro>.repos.
 
+Note: mycobot is only available on Humble. mycobot_ros2 has no Jazzy branch, so on
+other distros its humble branch is used, which has not been tested there.
+
 Example: $(basename "$0") franka xarm
 EOF
 }
@@ -55,7 +62,8 @@ select_robots() {
     echo "  0) all [CAUTION: It may take a while to install all robots at once]" >&2
     local i
     for i in "${!ROBOTS[@]}"; do
-        printf "  %d) %s\n" "$((i + 1))" "${ROBOTS[$i]}" >&2
+        local note="${ROBOT_NOTES[${ROBOTS[$i]}]:-}"
+        printf "  %d) %s%s\n" "$((i + 1))" "${ROBOTS[$i]}" "${note:+ $note}" >&2
     done
     local reply
     read -rp "> " reply
@@ -104,7 +112,7 @@ select_interactive() {
     printf '%s\n' $robots $optionals
 }
 
-# Sets ROS_DISTRO (from the environment, or the only distro in /opt/ros), REPOS_FILE and the apt package names.
+# Sets ROS_DISTRO (from the environment, or the only distro in /opt/ros), REPOS_FILE and the MuJoCo apt package name.
 resolve_ros_distro() {
     if [[ -z "${ROS_DISTRO:-}" ]]; then
         local distros=()
@@ -121,14 +129,7 @@ resolve_ros_distro() {
         echo "ROS distro '${ROS_DISTRO}' is not supported: ${REPOS_FILE} not found." >&2
         exit 1
     fi
-    GEN3_LITE_PKG="ros-${ROS_DISTRO}-kortex-bringup"
     MUJOCO_PKG="ros-${ROS_DISTRO}-mujoco-ros2-control"
-    # kortex_bringup is not released as a binary for every distro (e.g. Jazzy): build ros2_kortex from source then.
-    GEN3_LITE_FROM_APT=true
-    if ! apt-cache show "${GEN3_LITE_PKG}" &>/dev/null; then
-        GEN3_LITE_FROM_APT=false
-        ROBOT_REPOS[gen3_lite]="ros2_kortex"
-    fi
 }
 
 case "${1:-}" in
@@ -195,6 +196,10 @@ progress() {
 }
 
 echo "Starting setup for: ${SELECTED[*]}"
+if has_robot mycobot && [[ "${ROS_DISTRO}" != humble ]]; then
+    echo "NOTICE: mycobot is only available on Humble. mycobot_ros2 has no ${ROS_DISTRO} branch," >&2
+    echo "        so its humble branch is used; it may not build or work on ${ROS_DISTRO}." >&2
+fi
 cd "${WS_SRC}"
 
 if [[ ${#REPOS[@]} -gt 0 ]]; then
@@ -260,18 +265,9 @@ if has_robot mycobot; then
 fi
 
 if has_robot gen3_lite; then
-    if [[ "${GEN3_LITE_FROM_APT}" == true ]]; then
-        if dpkg -s "${GEN3_LITE_PKG}" &>/dev/null; then
-            progress "${GEN3_LITE_PKG} already installed"
-        else
-            sudo apt-get install -y "${GEN3_LITE_PKG}"
-            progress "Installed ${GEN3_LITE_PKG}"
-        fi
-    else
-        # ros2_kortex was imported from source; its MoveIt config is not used by OpenHRC.
-        touch ros2_kortex/kortex_moveit_config/COLCON_IGNORE
-        progress "Created COLCON_IGNORE for kortex_moveit_config (${GEN3_LITE_PKG} is not released, ros2_kortex is built from source)"
-    fi
+    # ros2_kortex was imported from source; its MoveIt config is not used by OpenHRC.
+    touch ros2_kortex/kortex_moveit_config/COLCON_IGNORE
+    progress "Created COLCON_IGNORE for kortex_moveit_config"
 fi
 
 if has_robot mujoco; then

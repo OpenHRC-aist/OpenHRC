@@ -28,7 +28,7 @@ repositories:
     type: git
     url: https://github.com/ros-planning/warehouse_ros_mongo.git
     version: ros2
-  # kortex_bringup is not released as a Jazzy binary, so Gen3 lite is built from source.
+  # Gen3 lite: built from source on every distro (no kortex_bringup binary is released for Jazzy).
   ros2_kortex:
     type: git
     url: https://github.com/Kinovarobotics/ros2_kortex.git
