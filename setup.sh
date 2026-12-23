@@ -3,24 +3,34 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WS_SRC="$(dirname "${SCRIPT_DIR}")"
-# REPOS_FILE (ohrc_repos.<distro>.repos) and the MuJoCo apt package name depend on the ROS distro,
-# so they are set by resolve_ros_distro below.
+# This branch supports ROS 2 Jazzy only.
+ROS_DISTRO_REQUIRED=jazzy
+REPOS_FILE="${SCRIPT_DIR}/ohrc_repos.${ROS_DISTRO_REQUIRED}.repos"
+MUJOCO_PKG="ros-${ROS_DISTRO_REQUIRED}-mujoco-ros2-control"
 
-# Robot -> repositories (keys in ohrc_repos.<distro>.repos) required for that robot.
-ROBOTS=(franka xarm crane_x7 mycobot gen3_lite)
+# Robot -> repositories (keys in ohrc_repos.jazzy.repos) required for that robot.
+ROBOTS=(franka xarm crane_x7 gen3_lite)
 # Additional optional software (not robots), shown in a separate menu.
-OPTIONALS=(mujoco)
+OPTIONALS=(mujoco libgmock-dev)
+# Short notes shown next to an optional software in the menu.
+declare -A OPTIONAL_NOTES=(
+    [libgmock-dev]="(necessary to build franka-specific packages)"
+)
 declare -A ROBOT_REPOS=(
-    [franka]="franka_ros2 franka_description"
+    [franka]="franka_ros2 franka_description libfranka"
     [xarm]="xarm_ros2"
     [crane_x7]="crane_x7_ros crane_x7_description"
-    [mycobot]="mycobot_ros2 warehouse_ros_mongo"
-    [gen3_lite]="ros2_kortex"  # Built from source on every distro (no kortex_bringup binary for Jazzy).
+    [gen3_lite]="ros2_kortex"  # Built from source (no kortex_bringup binary for Jazzy).
     [mujoco]=""     # MuJoCo simulator support (not a robot): see ohrc_hw_config/sim.md.
+    [libgmock-dev]=""  # GoogleMock, needed by libfranka's unit tests (built unless -DBUILD_TESTS=OFF).
 )
-# Short notes shown next to a robot in the menu.
-declare -A ROBOT_NOTES=(
-    [mycobot]="(Humble only)"
+# Robot -> rosdep keys to skip: dependencies that are not available from apt or rosdep and whose
+# packages are COLCON_IGNOREd below. All of them are always passed (not only the selected robots'),
+# because rosdep scans the whole workspace, which may hold robots imported by an earlier run;
+# skipping a key that no package uses has no effect.
+declare -A ROBOT_SKIP_KEYS=(
+    # Test/run-time dependencies of franka_bringup and franka_gazebo_bringup on the ignored packages.
+    [franka]="franka_mobile_sensors franka_vision_and_manipulation_kit"
 )
 MENAGERIE_URL="https://github.com/google-deepmind/mujoco_menagerie.git"
 # Only these MuJoCo Menagerie models are checked out (sparse clone).
@@ -30,11 +40,12 @@ usage() {
     cat <<EOF
 Usage: $(basename "$0") [robot|software ...]
 
-Imports the repositories and dependencies for the selected robots and
-additional optional software. Without arguments, interactive menus are shown.
+Imports the repositories for the selected robots and additional optional
+software, then installs the dependencies of every package in the workspace
+with rosdep. Without arguments, interactive menus are shown.
 "all" as an argument selects every robot and all optional software.
 
-Robots (pass the name as an argument, or the number in the menu):
+Robots (pass the name as an argument, or the number in the menu; empty for none):
   0) all
   1) franka
   2) xarm
@@ -43,31 +54,32 @@ Robots (pass the name as an argument, or the number in the menu):
 Additional Optional Software (pass the name as an argument, or the letter in the menu):
   a) all
   b) mujoco
+  c) libgmock-dev (necessary to build franka specific packages)
 
 "mujoco" installs mujoco_ros2_control and the MuJoCo Menagerie models
 used by the Panda and FR3 simulations (see ohrc_hw_config/sim.md).
 
-The ROS distro is taken from \$ROS_DISTRO (source your ROS 2 setup first),
-and the repositories from ohrc_repos.<distro>.repos.
+"libgmock-dev" installs GoogleMock, which libfranka needs to build its unit
+tests. Without it, build with: colcon build ... --cmake-args -DBUILD_TESTS=OFF
 
-Note: mycobot is only available on Humble. mycobot_ros2 has no Jazzy branch, so on
-other distros its humble branch is used, which has not been tested there.
+Only ROS 2 Jazzy is supported (source /opt/ros/jazzy/setup.bash first).
+The repositories are taken from ohrc_repos.jazzy.repos.
 
 Example: $(basename "$0") franka xarm
 EOF
 }
 
 select_robots() {
-    echo "Select the robots to install (space-separated numbers):" >&2
-    echo "  0) all [CAUTION: It may take a while to install all robots at once]" >&2
+    echo "Select the robots to install (space-separated numbers, empty for none):" >&2
+    echo "  0) all [CAUTION: It may take a while to install all packages at once]" >&2
     local i
     for i in "${!ROBOTS[@]}"; do
-        local note="${ROBOT_NOTES[${ROBOTS[$i]}]:-}"
-        printf "  %d) %s%s\n" "$((i + 1))" "${ROBOTS[$i]}" "${note:+ $note}" >&2
+        printf "  %d) %s\n" "$((i + 1))" "${ROBOTS[$i]}" >&2
     done
     local reply
     read -rp "> " reply
-    [[ -z "${reply// /}" || "$reply" =~ ^[[:space:]]*0[[:space:]]*$ ]] && { printf '%s\n' "${ROBOTS[@]}"; return; }
+    [[ -z "${reply// /}" ]] && return
+    [[ "$reply" =~ ^[[:space:]]*0[[:space:]]*$ ]] && { printf '%s\n' "${ROBOTS[@]}"; return; }
     local picks=()
     for i in $reply; do
         if [[ "$i" =~ ^[0-9]+$ ]] && (( i >= 1 && i <= ${#ROBOTS[@]} )); then
@@ -85,7 +97,8 @@ select_optionals() {
     echo "  a) all" >&2
     local i letters=(b c d e f g h i j k l m n o p q r s t u v w x y z)
     for i in "${!OPTIONALS[@]}"; do
-        printf "  %s) %s\n" "${letters[$i]}" "${OPTIONALS[$i]}" >&2
+        local note="${OPTIONAL_NOTES[${OPTIONALS[$i]}]:-}"
+        printf "  %s) %s%s\n" "${letters[$i]}" "${OPTIONALS[$i]}" "${note:+ $note}" >&2
     done
     local reply
     read -rp "> " reply
@@ -109,39 +122,39 @@ select_interactive() {
     local robots optionals
     robots="$(select_robots)" || return 1
     optionals="$(select_optionals)" || return 1
-    printf '%s\n' $robots $optionals
+    local all=($robots $optionals)
+    [[ ${#all[@]} -gt 0 ]] && printf '%s\n' "${all[@]}"
+    return 0
 }
 
-# Sets ROS_DISTRO (from the environment, or the only distro in /opt/ros), REPOS_FILE and the MuJoCo apt package name.
-resolve_ros_distro() {
-    if [[ -z "${ROS_DISTRO:-}" ]]; then
-        local distros=()
-        [[ -d /opt/ros ]] && mapfile -t distros < <(ls /opt/ros)
-        if [[ ${#distros[@]} -eq 1 ]]; then
-            ROS_DISTRO="${distros[0]}"
-        else
-            echo "ROS_DISTRO is not set. Source your ROS 2 setup first, e.g.: source /opt/ros/jazzy/setup.bash" >&2
-            exit 1
-        fi
+# Checks that ROS_DISTRO (from the environment, or /opt/ros when unset) is Jazzy.
+check_ros_distro() {
+    if [[ -z "${ROS_DISTRO:-}" && -d "/opt/ros/${ROS_DISTRO_REQUIRED}" ]]; then
+        ROS_DISTRO="${ROS_DISTRO_REQUIRED}"
     fi
-    REPOS_FILE="${SCRIPT_DIR}/ohrc_repos.${ROS_DISTRO}.repos"
-    if [[ ! -f "${REPOS_FILE}" ]]; then
-        echo "ROS distro '${ROS_DISTRO}' is not supported: ${REPOS_FILE} not found." >&2
+    if [[ "${ROS_DISTRO:-}" != "${ROS_DISTRO_REQUIRED}" ]]; then
+        echo "This setup supports ROS 2 ${ROS_DISTRO_REQUIRED} only (ROS_DISTRO='${ROS_DISTRO:-}')." >&2
+        echo "Source it first: source /opt/ros/${ROS_DISTRO_REQUIRED}/setup.bash" >&2
         exit 1
     fi
-    MUJOCO_PKG="ros-${ROS_DISTRO}-mujoco-ros2-control"
+    if [[ ! -f "${REPOS_FILE}" ]]; then
+        echo "Not found: ${REPOS_FILE}" >&2
+        exit 1
+    fi
 }
 
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
 esac
-resolve_ros_distro
-echo "ROS distro: ${ROS_DISTRO} (repositories from $(basename "${REPOS_FILE}"))"
+check_ros_distro
 
 if [[ $# -eq 0 ]]; then
     if [[ -t 0 ]]; then
         mapfile -t SELECTED < <(select_interactive)
-        [[ ${#SELECTED[@]} -gt 0 ]] || exit 1
+        if [[ ${#SELECTED[@]} -eq 0 ]]; then
+            echo "Nothing selected; nothing to install."
+            exit 0
+        fi
     else
         SELECTED=(all)
     fi
@@ -179,32 +192,38 @@ TOTAL=0
 [[ ${#REPOS[@]} -gt 0 ]] && TOTAL=$((TOTAL + 1))
 has_robot franka && TOTAL=$((TOTAL + 1))
 has_robot xarm && TOTAL=$((TOTAL + 2))
-has_robot mycobot && TOTAL=$((TOTAL + 3))
 has_robot gen3_lite && TOTAL=$((TOTAL + 1))
 has_robot mujoco && TOTAL=$((TOTAL + 2))
+has_robot libgmock-dev && TOTAL=$((TOTAL + 1))
+TOTAL=$((TOTAL + 2))  # rosdep update + rosdep install
 STEP=0
+
+SKIP_KEY_ARGS=()
+for robot in "${!ROBOT_SKIP_KEYS[@]}"; do
+    for key in ${ROBOT_SKIP_KEYS[$robot]}; do
+        SKIP_KEY_ARGS+=("--skip-keys=${key}")
+    done
+done
+
+# Prints character $1 repeated $2 times.
+repeat() { local n; for ((n = 0; n < $2; n++)); do printf '%s' "$1"; done; }
 
 progress() {
     STEP=$((STEP + 1))
     local width=30
     local filled=$((STEP * width / TOTAL))
-    local empty=$((width - filled))
     printf "\n[%s%s] %d/%d  %s\n" \
-        "$(printf '#%.0s' $(seq 1 $filled))" \
-        "$(printf -- '-%.0s' $(seq 1 $empty) 2>/dev/null)" \
+        "$(repeat '#' "$filled")" "$(repeat '-' "$((width - filled))")" \
         "$STEP" "$TOTAL" "$1"
 }
 
 echo "Starting setup for: ${SELECTED[*]}"
-if has_robot mycobot && [[ "${ROS_DISTRO}" != humble ]]; then
-    echo "NOTICE: mycobot is only available on Humble. mycobot_ros2 has no ${ROS_DISTRO} branch," >&2
-    echo "        so its humble branch is used; it may not build or work on ${ROS_DISTRO}." >&2
-fi
 cd "${WS_SRC}"
 
 if [[ ${#REPOS[@]} -gt 0 ]]; then
 # vcs import has no name filter, so feed it a filtered copy of the .repos file.
-python3 - "${REPOS_FILE}" "${REPOS[@]}" <<'PY' | vcs import .
+# --recursive: libfranka (and xarm_ros2) use git submodules.
+python3 - "${REPOS_FILE}" "${REPOS[@]}" <<'PY' | vcs import --recursive .
 import sys
 import yaml
 
@@ -221,8 +240,11 @@ progress "Imported repos: ${REPOS[*]}"
 fi
 
 if has_robot franka; then
-    touch franka_ros2/franka_mobile_sensors/COLCON_IGNORE
-    progress "Created COLCON_IGNORE"
+    # Only needed for Franka mobile robots / the Vision and Manipulation Kit (not used by OpenHRC);
+    # their dependencies (olv_module_descriptions, zed_wrapper) are not available from apt.
+    touch franka_ros2/franka_description_extensions/franka_mobile_sensors/COLCON_IGNORE
+    touch franka_ros2/franka_description_extensions/franka_vision_and_manipulation_kit/COLCON_IGNORE
+    progress "Created COLCON_IGNORE for franka_mobile_sensors and franka_vision_and_manipulation_kit"
 fi
 
 if has_robot xarm; then
@@ -237,31 +259,6 @@ if has_robot xarm; then
         git pull --recurse-submodules --progress
     )
     progress "Pulled xarm_ros2 updates"
-fi
-
-if has_robot mycobot; then
-    if pip3 show pymycobot &>/dev/null; then
-        progress "pymycobot already installed"
-    else
-        pip3 install --user pymycobot
-        progress "Installed pymycobot"
-    fi
-
-    MYCOBOT_REQS="${WS_SRC}/mycobot_ros2/requirements.txt"
-    if [[ ! -f "${MYCOBOT_REQS}" ]]; then
-        echo "Not found: ${MYCOBOT_REQS}" >&2
-        exit 1
-    fi
-    pip3 install --user -r "${MYCOBOT_REQS}"
-    progress "Installed mycobot_ros2 Python requirements"
-
-    # warehouse_ros_mongo needs the MongoDB C++ driver to build.
-    if dpkg -s libmongoclient-dev &>/dev/null; then
-        progress "libmongoclient-dev already installed"
-    else
-        sudo apt-get install -y libmongoclient-dev
-        progress "Installed libmongoclient-dev"
-    fi
 fi
 
 if has_robot gen3_lite; then
@@ -286,5 +283,24 @@ if has_robot mujoco; then
     touch mujoco_menagerie/COLCON_IGNORE
     progress "Cloned MuJoCo Menagerie models: ${MENAGERIE_MODELS[*]}"
 fi
+
+if has_robot libgmock-dev; then
+    if dpkg -s libgmock-dev &>/dev/null; then
+        progress "libgmock-dev already installed"
+    else
+        sudo apt-get install -y libgmock-dev
+        progress "Installed libgmock-dev"
+    fi
+fi
+
+# Dependencies of every package in the workspace (OpenHRC and all imported repos).
+if [[ ! -d /etc/ros/rosdep/sources.list.d ]]; then
+    sudo rosdep init
+fi
+rosdep update --rosdistro "${ROS_DISTRO}"
+progress "Updated rosdep database"
+
+rosdep install -i -y --from-paths . --ignore-src --rosdistro "${ROS_DISTRO}" "${SKIP_KEY_ARGS[@]}"
+progress "Installed dependencies with rosdep"
 
 echo "Done."
